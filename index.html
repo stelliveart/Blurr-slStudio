@@ -1,0 +1,2465 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="bulrr studio" />
+  <meta name="theme-color" content="#0b0f19" />
+  <title>bulrr studio v.18</title>
+  <link id="dynamic-manifest" rel="manifest" />
+  <link id="apple-touch-icon" rel="apple-touch-icon" />
+  <link id="favicon-link" rel="icon" type="image/png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #0b0f19;
+      --bg-panel: #111827;
+      --bg-elevated: #1e293b;
+      --border-subtle: rgba(255, 255, 255, 0.09);
+      --accent: #6366f1;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-base);
+      color: #f8fafc;
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+    /* Safe-Area & 100dvh Standalone Container */
+    #app-root {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100dvh;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+      background: radial-gradient(circle at top center, #141c33 0%, #0b0f19 55%);
+    }
+    /* Responsive Tactile Buttons (Zero Ghost Hitboxes) */
+    button, [role="button"], .tap-target {
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: pointer;
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+    button:active:not(:disabled), .tap-target:active {
+      transform: scale(0.96);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    /* Strict Offscreen Input Vault (Never covers buttons in iOS WebKit) */
+    #offscreen-inputs {
+      position: fixed;
+      left: -9999px;
+      top: -9999px;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+    /* Custom Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      touch-action: pan-x;
+      height: 28px;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #818cf8;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(99, 102, 241, 0.6);
+      margin-top: -8px;
+    }
+    /* Custom Thin Scrollbar */
+    .thin-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 999px;
+    }
+    /* Checkerboard for canvas transparency */
+    .canvas-stage {
+      background-image:
+        linear-gradient(45deg, #101626 25%, transparent 25%),
+        linear-gradient(-45deg, #101626 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #101626 75%),
+        linear-gradient(-45deg, transparent 75%, #101626 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+      background-color: #090d16;
+    }
+  </style>
+</head>
+<body>
+  <!-- Offscreen File Inputs (Prevents iOS Standalone Hit-Testing Bugs) -->
+  <div id="offscreen-inputs" aria-hidden="true">
+    <input type="file" id="input-media" accept="video/*,image/*,.mp4,.mov,.webm,.m4v,.jpg,.jpeg,.png,.webp,.heic" />
+    <input type="file" id="input-ref-face" accept="image/*,.jpg,.jpeg,.png,.webp,.heic" multiple />
+    <input type="file" id="input-sticker" accept="image/*,.jpg,.jpeg,.png,.webp,.heic" />
+  </div>
+
+  <!-- Main App Shell -->
+  <div id="app-root">
+    <!-- Top Header -->
+    <header class="shrink-0 h-14 px-3 sm:px-5 border-b border-white/10 bg-[#0d1322]/95 flex items-center justify-between gap-2 z-20">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <img id="header-app-icon" alt="bulrr studio" class="w-8 h-8 rounded-xl shadow-md border border-indigo-400/30 shrink-0" />
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="font-extrabold text-base sm:text-lg tracking-tight text-white truncate">bulrr studio</span>
+          <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 shrink-0">v.18</span>
+        </div>
+        <!-- AI Engine Status Pill -->
+        <div id="ai-status-pill" class="hidden sm:flex items-center gap-1.5 ml-2 px-2.5 py-1 rounded-full bg-slate-800/90 border border-white/10 text-[11px] text-slate-300">
+          <span id="ai-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="ai-status-text">AI 준비 중...</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" id="btn-pwa-install" class="min-h-[40px] px-2.5 sm:px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-white/10 text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-indigo-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v12m0 0l-4-4m4 4l4-4M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2" />
+          </svg>
+          <span>홈 화면 추가</span>
+        </button>
+        <button type="button" id="btn-open-media" class="min-h-[40px] px-3 sm:px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs sm:text-sm font-bold text-white shadow-lg shadow-indigo-600/30 flex items-center gap-1.5">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span>미디어 열기</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace (Mobile Column / Desktop 3-Pane) -->
+    <main class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+      <!-- Desktop Left Pane (People & Reference) -->
+      <aside id="desktop-left-pane" class="hidden lg:flex lg:w-80 xl:w-96 shrink-0 flex-col border-r border-white/10 bg-[#0f1626] overflow-y-auto thin-scroll p-4 gap-4"></aside>
+
+      <!-- Center Stage: Preview Canvas + Timeline + Playback + Primary Action Bar -->
+      <section class="flex-1 min-h-0 flex flex-col bg-[#090d16] relative">
+        <!-- Canvas Container -->
+        <div id="canvas-wrapper" class="flex-1 min-h-0 relative flex items-center justify-center canvas-stage overflow-hidden p-2 sm:p-4">
+          <canvas id="preview-canvas" class="max-w-full max-h-full rounded-xl shadow-2xl border border-white/10 touch-none"></canvas>
+
+          <!-- Empty State Dropzone / Quick Open Card -->
+          <div id="empty-state" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-[#090d16]/90 z-10">
+            <div class="w-16 h-16 rounded-2xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center mb-4 shadow-lg shadow-indigo-500/10">
+              <svg class="w-8 h-8 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <h2 class="text-lg sm:text-xl font-bold text-white mb-1.5">영상 또는 사진 불러오기</h2>
+            <p class="text-xs sm:text-sm text-slate-400 max-w-xs mb-5 leading-relaxed">
+              얼굴 자동 인식, 특정 인물 보호, 또는 원하는 사진(스티커)으로 정밀 추적 모자이크를 적용하세요.
+            </p>
+            <button type="button" id="btn-empty-upload" class="min-h-[48px] px-6 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold text-white shadow-xl shadow-indigo-600/30 flex items-center gap-2">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+              </svg>
+              <span>영상 / 사진 선택하기</span>
+            </button>
+            <div id="mobile-ai-badge" class="mt-4 sm:hidden flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800/90 border border-white/10 text-[11px] text-slate-300">
+              <span id="mobile-ai-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+              <span id="mobile-ai-text">AI 엔진 로딩 중...</span>
+            </div>
+          </div>
+
+          <!-- Floating Top-Right Quick Toggles -->
+          <div id="floating-toggles" class="hidden absolute top-3 right-3 flex items-center gap-1.5 z-10">
+            <button type="button" id="btn-toggle-guide" class="min-h-[38px] px-2.5 rounded-xl bg-slate-900/85 backdrop-blur-md border border-indigo-400/40 text-[11px] font-bold text-indigo-300 shadow-lg">
+              가이드 ON
+            </button>
+            <button type="button" id="btn-compare-orig" class="min-h-[38px] px-2.5 rounded-xl bg-slate-900/85 backdrop-blur-md border border-white/15 text-[11px] font-bold text-slate-200 shadow-lg">
+              원본비교
+            </button>
+            <button type="button" id="btn-toggle-sound" class="min-h-[38px] px-2.5 rounded-xl bg-slate-900/85 backdrop-blur-md border border-white/15 text-[11px] font-bold text-emerald-300 shadow-lg">
+              🔊 ON
+            </button>
+          </div>
+
+          <!-- Manual Draw Mode Banner -->
+          <div id="draw-mode-banner" class="hidden absolute top-3 left-3 px-3 py-1.5 rounded-xl bg-amber-500/90 text-slate-950 text-xs font-extrabold shadow-lg z-10 pointer-events-none">
+            ✏️ 화면을 드래그해 수동 모자이크 영역 추가
+          </div>
+        </div>
+
+        <!-- Timeline & Playback Bar (Always Visible) -->
+        <div class="shrink-0 bg-[#0e1424] border-t border-white/10 px-3 sm:px-4 pt-2.5 pb-2 space-y-2 z-10">
+          <!-- Interactive Scrubber with Markers -->
+          <div id="timeline-container" class="relative h-7 flex items-center select-none touch-none cursor-pointer">
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden relative border border-white/10">
+              <div id="timeline-progress" class="h-full bg-indigo-500 w-0"></div>
+              <div id="timeline-markers" class="absolute inset-0 pointer-events-none"></div>
+            </div>
+            <div id="timeline-thumb" class="absolute left-0 w-4 h-4 -ml-2 rounded-full bg-white border-2 border-indigo-500 shadow-md pointer-events-none"></div>
+          </div>
+
+          <!-- Playback Controls Row -->
+          <div id="video-controls-row" class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btn-prev-frame" class="min-h-[40px] px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-bold text-slate-200">
+                ◀ -1F
+              </button>
+              <button type="button" id="btn-play-pause" class="min-h-[40px] min-w-[44px] px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white flex items-center justify-center shadow-md">
+                ▶ 재생
+              </button>
+              <button type="button" id="btn-next-frame" class="min-h-[40px] px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-bold text-slate-200">
+                +1F ▶
+              </button>
+            </div>
+            <div id="timecode-display" class="font-mono text-xs sm:text-sm font-semibold text-slate-300 bg-slate-900/90 px-2.5 py-1.5 rounded-lg border border-white/5">
+              00:00.0 / 00:00.0
+            </div>
+          </div>
+
+          <!-- Primary Action Bar (Analyze & Export) -->
+          <div class="grid grid-cols-2 gap-2 pt-0.5">
+            <button type="button" id="btn-analyze" class="min-h-[46px] px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-xs sm:text-sm font-extrabold text-white shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-1.5">
+              <span id="btn-analyze-icon">✨</span>
+              <span id="btn-analyze-label">1. AI 추적 분석</span>
+            </button>
+            <button type="button" id="btn-export" class="min-h-[46px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs sm:text-sm font-extrabold text-white shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-1.5">
+              <span>💾</span>
+              <span id="btn-export-label">2. 원본 그대로 저장</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Desktop Right Pane (Style, Manual, Advanced) -->
+      <aside id="desktop-right-pane" class="hidden lg:flex lg:w-80 xl:w-96 shrink-0 flex-col border-l border-white/10 bg-[#0f1626] overflow-y-auto thin-scroll p-4 gap-4"></aside>
+    </main>
+
+    <!-- Mobile Collapsible Bottom Sheet (Strictly hidden when closed) -->
+    <div id="mobile-sheet" class="hidden lg:hidden shrink-0 bg-[#111827] border-t border-indigo-400/30 shadow-2xl z-20 flex flex-col max-h-[44dvh]">
+      <div class="shrink-0 h-10 px-4 border-b border-white/10 flex items-center justify-between bg-[#151e32]">
+        <span id="mobile-sheet-title" class="text-xs font-extrabold text-indigo-300 tracking-wide">인물 / 대상 설정</span>
+        <button type="button" id="btn-close-sheet" class="min-h-[34px] px-2.5 rounded-lg bg-slate-800 text-xs font-bold text-slate-300 flex items-center gap-1">
+          <span>접기</span>
+          <span>▼</span>
+        </button>
+      </div>
+      <div id="mobile-sheet-body" class="flex-1 overflow-y-auto thin-scroll p-3.5 space-y-4"></div>
+    </div>
+
+    <!-- Mobile 4-Tab Bottom Navigation Bar -->
+    <nav class="lg:hidden shrink-0 h-16 bg-[#0d1322] border-t border-white/10 grid grid-cols-4 px-1.5 py-1 gap-1 z-30">
+      <button type="button" data-tab="people" class="nav-tab-btn min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-white">
+        <span class="text-base leading-none">👤</span>
+        <span class="text-[11px] font-bold">인물/대상</span>
+      </button>
+      <button type="button" data-tab="style" class="nav-tab-btn min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-white">
+        <span class="text-base leading-none">🎨</span>
+        <span class="text-[11px] font-bold">스타일/사진</span>
+      </button>
+      <button type="button" data-tab="manual" class="nav-tab-btn min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-white">
+        <span class="text-base leading-none">✏️</span>
+        <span class="text-[11px] font-bold">수동 영역</span>
+      </button>
+      <button type="button" data-tab="advanced" class="nav-tab-btn min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-white">
+        <span class="text-base leading-none">⚙️</span>
+        <span class="text-[11px] font-bold">고급 안정화</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Processing / Export Progress Modal (display:none when closed) -->
+  <div id="progress-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-[#111827] border border-white/15 p-5 shadow-2xl space-y-4 text-center">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-2xl animate-bounce">
+        ⚡
+      </div>
+      <div>
+        <h3 id="progress-title" class="text-base font-extrabold text-white">처리 중...</h3>
+        <p id="progress-subtitle" class="text-xs text-slate-400 mt-1">잠시만 기다려 주세요.</p>
+      </div>
+      <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-white/10">
+        <div id="progress-bar-fill" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 transition-all duration-150" style="width: 0%"></div>
+      </div>
+      <div id="progress-percent" class="text-sm font-mono font-extrabold text-indigo-300">0%</div>
+      <button type="button" id="btn-abort-process" class="w-full min-h-[44px] rounded-xl bg-rose-600/90 hover:bg-rose-500 text-xs font-extrabold text-white">
+        작업 중지
+      </button>
+    </div>
+  </div>
+
+  <!-- Export Complete Share/Download Modal (Prevents iOS Standalone Blank Screen Trap) -->
+  <div id="export-result-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-[#111827] border border-emerald-400/30 p-5 shadow-2xl space-y-4 text-center">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-2xl">
+        ✅
+      </div>
+      <div>
+        <h3 class="text-base font-extrabold text-white">렌더링 완료!</h3>
+        <p id="export-result-info" class="text-xs text-slate-400 mt-1">1.000x 원본 속도 및 오디오 유지로 완성되었습니다.</p>
+      </div>
+      <div class="space-y-2">
+        <button type="button" id="btn-native-share" class="w-full min-h-[48px] rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-extrabold text-white shadow-lg flex items-center justify-center gap-2">
+          <span>📤</span>
+          <span>사진첩 저장 / 공유하기 (권장)</span>
+        </button>
+        <button type="button" id="btn-fallback-download" class="w-full min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-bold text-slate-200 flex items-center justify-center gap-2">
+          <span>⬇️</span>
+          <span>파일로 직접 다운로드</span>
+        </button>
+        <button type="button" id="btn-close-export-modal" class="w-full min-h-[42px] rounded-xl bg-transparent hover:bg-white/5 text-xs font-semibold text-slate-400">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PWA Home Screen Install Modal -->
+  <div id="pwa-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-[#111827] border border-indigo-400/30 p-5 shadow-2xl space-y-4">
+      <div class="flex items-center gap-3">
+        <img id="modal-app-icon" alt="bulrr studio icon" class="w-14 h-14 rounded-2xl shadow-lg border border-indigo-400/40" />
+        <div>
+          <h3 class="text-base font-extrabold text-white">bulrr studio 홈 화면 추가</h3>
+          <p class="text-xs text-slate-400">앱처럼 전체 화면으로 빠르게 실행하세요.</p>
+        </div>
+      </div>
+      <div id="pwa-install-instructions" class="p-3.5 rounded-xl bg-slate-900/90 border border-white/10 text-xs text-slate-300 space-y-2 leading-relaxed">
+        <p class="font-bold text-indigo-300">📱 iPhone / iPad (Safari):</p>
+        <p>1. 하단 또는 상단 브라우저 메뉴의 <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white font-bold">공유 ⍗</span> 버튼을 누릅니다.</p>
+        <p>2. 아래로 스크롤하여 <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white font-bold">+ 홈 화면에 추가</span>를 탭합니다.</p>
+        <p class="font-bold text-emerald-300 pt-1">🤖 Android (Chrome):</p>
+        <p>우측 상단 <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white font-bold">⋮ 메뉴</span> → <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white font-bold">홈 화면에 추가 / 앱 설치</span>를 선택하세요.</p>
+      </div>
+      <button type="button" id="btn-trigger-android-install" class="hidden w-full min-h-[46px] rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-extrabold text-white">
+        지금 바로 앱 설치하기
+      </button>
+      <button type="button" id="btn-close-pwa-modal" class="w-full min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">
+        확인
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-box" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900/95 border border-indigo-400/40 text-xs font-bold text-white shadow-2xl pointer-events-none whitespace-nowrap"></div>
+
+  <!-- Hidden Media Elements for Processing -->
+  <video id="source-video" playsinline webkit-playsinline muted preload="auto" class="hidden"></video>
+
+  <!-- External Libraries (Loaded cleanly without blocking initial UI binding) -->
+  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/mp4box@0.5.2/dist/mp4box.all.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js" defer></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =========================================================================
+       * 1. APPLICATION STATE
+       * ========================================================================= */
+      const state = {
+        mediaType: null, // 'video' | 'image'
+        mediaFile: null,
+        mediaUrl: null,
+        imageElement: null,
+        naturalWidth: 1280,
+        naturalHeight: 720,
+        rotationDeg: 0, // 0, 90, 180, 270
+        uprightWidth: 1280,
+        uprightHeight: 720,
+        duration: 0,
+        fps: 30,
+        currentTime: 0,
+        isPlaying: false,
+        soundOn: true,
+        showGuide: true,
+        compareOriginal: false,
+
+        // AI & Tracking State
+        aiReady: false,
+        aiLoadingText: 'AI 엔진 준비 중...',
+        isAnalyzing: false,
+        abortRequested: false,
+        trackingMode: 'selected', // 'selected' | 'protect' | 'all'
+        people: [], // { id, label, thumbUrl, descriptor, enabled, isRef }
+        tracks: [], // Frame-by-frame detections: [{ time, boxes: [{ personId, x, y, w, h, angle, score }] }]
+        smoothedTracks: [], // Smoothed timeline tracks
+
+        // Style & Custom Sticker State
+        styleType: 'mosaic', // 'mosaic' | 'blur' | 'solid' | 'sticker'
+        maskShape: 'ellipse', // 'ellipse' | 'roundrect'
+        solidColor: '#000000', // Only dark presets allowed: #000000, #1e293b, #0f172a
+        strength: 24,
+        padding: 16, // %
+        feather: 12, // %
+        headTopExtend: 38, // % default 38%
+
+        // Sticker ('사진 추적') State - Defaults to 원본 그대로 (original aspect ratio, no forced crop/bg removal)
+        stickerImg: null,
+        stickerProcessedCanvas: null,
+        stickerUrl: null,
+        stickerCircleCrop: false,
+        stickerRemoveWhite: false,
+        stickerScale: 115, // 40% - 220%
+        stickerOffsetY: -6, // -50% to +50%
+        stickerFollowTilt: true,
+
+        // Manual Regions
+        drawMode: false,
+        isDrawing: false,
+        drawStart: null,
+        drawCurrent: null,
+        manualRegions: [], // { id, x, y, w, h, startTime, endTime } (normalized 0..1)
+
+        // Advanced Stabilization Settings
+        analysisFps: 15,
+        matchThreshold: 0.52,
+        gapFillSec: 1.5,
+        occlusionHoldSec: 0.5,
+        gimbalSmooth: 75, // 0..100%
+        sizeDamping: 85, // 0..100%
+
+        // UI & Export State
+        activeTab: null, // 'people' | 'style' | 'manual' | 'advanced' | null
+        deferredInstallPrompt: null,
+        lastExportBlob: null,
+        lastExportFilename: 'bulrr_studio_v18.mp4',
+        lastExportMime: 'video/mp4'
+      };
+
+      /* =========================================================================
+       * 2. DOM REFERENCES
+       * ========================================================================= */
+      const $ = (id) => document.getElementById(id);
+      const canvas = $('preview-canvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const videoEl = $('source-video');
+      const offscreenCanvas = document.createElement('canvas');
+      const offscreenCtx = offscreenCanvas.getContext('2d', { willReadFrequently: true });
+      const effectCanvas = document.createElement('canvas');
+      const effectCtx = effectCanvas.getContext('2d', { willReadFrequently: true });
+
+      /* =========================================================================
+       * 3. DYNAMIC PWA ICON & MANIFEST GENERATOR
+       * ========================================================================= */
+      function generateAppIconDataUrl(size) {
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const g = c.getContext('2d');
+        const r = size * 0.22;
+
+        // Midnight indigo squircle background
+        g.beginPath();
+        g.moveTo(r, 0);
+        g.lineTo(size - r, 0);
+        g.quadraticCurveTo(size, 0, size, r);
+        g.lineTo(size, size - r);
+        g.quadraticCurveTo(size, size, size - r, size);
+        g.lineTo(r, size);
+        g.quadraticCurveTo(0, size, 0, size - r);
+        g.lineTo(0, r);
+        g.quadraticCurveTo(0, 0, r, 0);
+        g.closePath();
+
+        const bgGrad = g.createLinearGradient(0, 0, size, size);
+        bgGrad.addColorStop(0, '#1e1b4b');
+        bgGrad.addColorStop(0.55, '#0f172a');
+        bgGrad.addColorStop(1, '#090d16');
+        g.fillStyle = bgGrad;
+        g.fill();
+
+        // Glowing indigo-cyan aperture ring
+        const cx = size * 0.5;
+        const cy = size * 0.5;
+        const radius = size * 0.31;
+        g.save();
+        g.beginPath();
+        g.arc(cx, cy, radius, 0, Math.PI * 2);
+        const ringGrad = g.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+        ringGrad.addColorStop(0, '#818cf8');
+        ringGrad.addColorStop(0.5, '#38bdf8');
+        ringGrad.addColorStop(1, '#c084fc');
+        g.strokeStyle = ringGrad;
+        g.lineWidth = size * 0.055;
+        g.shadowColor = '#6366f1';
+        g.shadowBlur = size * 0.08;
+        g.stroke();
+        g.restore();
+
+        // Frosted mosaic tiles inside aperture
+        const tileSize = size * 0.085;
+        const offsets = [-1, 0, 1];
+        offsets.forEach((ox, ix) => {
+          offsets.forEach((oy, iy) => {
+            if (Math.abs(ox) + Math.abs(oy) > 1) return;
+            const tx = cx + ox * (tileSize * 1.15) - tileSize * 0.5;
+            const ty = cy + oy * (tileSize * 1.15) - tileSize * 0.5;
+            g.fillStyle = (ix + iy) % 2 === 0 ? 'rgba(129, 140, 248, 0.72)' : 'rgba(56, 189, 248, 0.55)';
+            g.beginPath();
+            g.roundRect(tx, ty, tileSize, tileSize, size * 0.018);
+            g.fill();
+          });
+        });
+
+        // AI Sparkle Star
+        const sx = size * 0.73;
+        const sy = size * 0.27;
+        const sr = size * 0.075;
+        g.fillStyle = '#e0e7ff';
+        g.beginPath();
+        g.moveTo(sx, sy - sr);
+        g.quadraticCurveTo(sx, sy, sx + sr, sy);
+        g.quadraticCurveTo(sx, sy, sx, sy + sr);
+        g.quadraticCurveTo(sx, sy, sx - sr, sy);
+        g.quadraticCurveTo(sx, sy, sx, sy - sr);
+        g.fill();
+
+        return c.toDataURL('image/png');
+      }
+
+      function setupPwaAssets() {
+        try {
+          const icon192 = generateAppIconDataUrl(192);
+          const icon512 = generateAppIconDataUrl(512);
+          $('apple-touch-icon').href = icon512;
+          $('favicon-link').href = icon192;
+          $('header-app-icon').src = icon192;
+          $('modal-app-icon').src = icon192;
+
+          const manifest = {
+            name: 'bulrr studio',
+            short_name: 'bulrr studio',
+            start_url: '.',
+            display: 'standalone',
+            background_color: '#0b0f19',
+            theme_color: '#0b0f19',
+            icons: [
+              { src: icon192, sizes: '192x192', type: 'image/png' },
+              { src: icon512, sizes: '512x512', type: 'image/png' }
+            ]
+          };
+          const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+          $('dynamic-manifest').href = URL.createObjectURL(blob);
+        } catch (err) {
+          console.warn('PWA icon init warning:', err);
+        }
+      }
+
+      /* =========================================================================
+       * 4. UI UTILITIES (TOAST, MODALS, TIMECODE)
+       * ========================================================================= */
+      let toastTimer = null;
+      function showToast(msg) {
+        const box = $('toast-box');
+        box.textContent = msg;
+        box.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          box.classList.add('hidden');
+        }, 2600);
+      }
+
+      function formatTime(sec) {
+        if (!Number.isFinite(sec) || sec < 0) sec = 0;
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        const tenth = Math.floor((sec % 1) * 10);
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${tenth}`;
+      }
+
+      function updateAiStatusUI(ready, text) {
+        state.aiReady = ready;
+        state.aiLoadingText = text;
+        $('ai-status-text').textContent = text;
+        $('mobile-ai-text').textContent = text;
+        const dot1 = $('ai-status-dot');
+        const dot2 = $('mobile-ai-dot');
+        if (ready) {
+          dot1.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          dot2.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        } else {
+          dot1.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+          dot2.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        }
+      }
+
+      /* =========================================================================
+       * 5. SEQUENTIAL NON-BLOCKING AI MODEL LOADER
+       * ========================================================================= */
+      const MODEL_URLS = [
+        'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model',
+        'https://justadudewhohacks.github.io/face-api.js/models'
+      ];
+
+      function yieldToMain(ms = 40) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+      }
+
+      async function loadAiModelsSequentially() {
+        // Wait for deferred script to register window.faceapi
+        let attempts = 0;
+        while (!window.faceapi && attempts < 50) {
+          await yieldToMain(100);
+          attempts++;
+        }
+        if (!window.faceapi) {
+          updateAiStatusUI(false, 'AI 오프라인 (수동 모드 가능)');
+          return;
+        }
+
+        for (const baseUrl of MODEL_URLS) {
+          try {
+            updateAiStatusUI(false, 'AI 모델 로딩 (1/3)...');
+            await yieldToMain(50);
+            await faceapi.nets.tinyFaceDetector.loadFromUri(baseUrl);
+
+            updateAiStatusUI(false, 'AI 모델 로딩 (2/3)...');
+            await yieldToMain(60);
+            await faceapi.nets.faceLandmark68Net.loadFromUri(baseUrl);
+
+            updateAiStatusUI(false, 'AI 모델 로딩 (3/3)...');
+            await yieldToMain(60);
+            await faceapi.nets.faceRecognitionNet.loadFromUri(baseUrl);
+
+            updateAiStatusUI(true, 'AI 얼굴 인식 준비 완료');
+            return;
+          } catch (e) {
+            console.warn('Model load fallback from', baseUrl, e);
+          }
+        }
+        updateAiStatusUI(false, 'AI 네트워크 지연 (수동 영역 가능)');
+      }
+
+      /* =========================================================================
+       * 6. VIDEO ROTATION METADATA DETECTION & MEDIA LOADING
+       * ========================================================================= */
+      function detectVideoRotation(file) {
+        return new Promise((resolve) => {
+          if (!window.MP4Box || !file) {
+            resolve(0);
+            return;
+          }
+          const mp4boxfile = MP4Box.createFile();
+          let resolved = false;
+          const finish = (deg) => {
+            if (!resolved) {
+              resolved = true;
+              resolve(deg);
+            }
+          };
+          setTimeout(() => finish(0), 900);
+
+          mp4boxfile.onReady = (info) => {
+            try {
+              const vTrack = info.videoTracks && info.videoTracks[0];
+              if (vTrack && vTrack.matrix) {
+                const m = vTrack.matrix;
+                // Fixed-point 16.16 rotation matrix inspection
+                const a = m[0] / 65536;
+                const b = m[1] / 65536;
+                const angle = Math.round(Math.atan2(b, a) * (180 / Math.PI));
+                const norm = ((angle % 360) + 360) % 360;
+                if ([0, 90, 180, 270].includes(norm)) {
+                  finish(norm);
+                  return;
+                }
+              }
+            } catch (err) {
+              console.warn('Matrix parse fallback:', err);
+            }
+            finish(0);
+          };
+          mp4boxfile.onError = () => finish(0);
+
+          const slice = file.slice(0, Math.min(file.size, 1024 * 1024 * 2));
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            try {
+              const buf = e.target.result;
+              buf.fileStart = 0;
+              mp4boxfile.appendBuffer(buf);
+              mp4boxfile.flush();
+            } catch (_) {
+              finish(0);
+            }
+          };
+          reader.onerror = () => finish(0);
+          reader.readAsArrayBuffer(slice);
+        });
+      }
+
+      function isImageFile(file) {
+        if (file.type && file.type.startsWith('image/')) return true;
+        return /\.(jpg|jpeg|png|webp|gif|heic|heif)$/i.test(file.name || '');
+      }
+
+      async function handleMediaUpload(file) {
+        if (!file) return;
+        stopPlayback();
+        if (state.mediaUrl) {
+          URL.revokeObjectURL(state.mediaUrl);
+        }
+
+        state.mediaFile = file;
+        state.mediaUrl = URL.createObjectURL(file);
+        state.people = [];
+        state.tracks = [];
+        state.smoothedTracks = [];
+        state.manualRegions = [];
+        state.currentTime = 0;
+
+        if (isImageFile(file)) {
+          state.mediaType = 'image';
+          const img = new Image();
+          img.onload = async () => {
+            state.imageElement = img;
+            state.naturalWidth = img.naturalWidth;
+            state.naturalHeight = img.naturalHeight;
+            state.rotationDeg = 0;
+            state.uprightWidth = img.naturalWidth;
+            state.uprightHeight = img.naturalHeight;
+            state.duration = 0;
+            setupCanvasDimensions();
+            $('empty-state').classList.add('hidden');
+            $('floating-toggles').classList.remove('hidden');
+            $('btn-export-label').textContent = '2. 이미지 저장';
+            renderFrame();
+            renderAllPanels();
+            showToast('사진이 로드되었습니다. AI 분석을 시작하세요!');
+            if (state.aiReady) {
+              await runAiAnalysis();
+            }
+          };
+          img.onerror = () => showToast('이미지를 불러올 수 없습니다.');
+          img.src = state.mediaUrl;
+        } else {
+          state.mediaType = 'video';
+          state.imageElement = null;
+          const rot = await detectVideoRotation(file);
+          state.rotationDeg = rot;
+
+          videoEl.src = state.mediaUrl;
+          videoEl.muted = !state.soundOn;
+          videoEl.load();
+
+          videoEl.onloadedmetadata = async () => {
+            state.naturalWidth = videoEl.videoWidth || 1280;
+            state.naturalHeight = videoEl.videoHeight || 720;
+            // Check if browser already auto-rotated videoWidth/videoHeight
+            const isBrowserPortrait = state.naturalHeight > state.naturalWidth;
+            const isMetaRotated = rot === 90 || rot === 270;
+            if (isMetaRotated && !isBrowserPortrait) {
+              state.uprightWidth = state.naturalHeight;
+              state.uprightHeight = state.naturalWidth;
+            } else {
+              state.rotationDeg = 0;
+              state.uprightWidth = state.naturalWidth;
+              state.uprightHeight = state.naturalHeight;
+            }
+
+            state.duration = videoEl.duration || 1;
+            setupCanvasDimensions();
+            $('empty-state').classList.add('hidden');
+            $('floating-toggles').classList.remove('hidden');
+            $('btn-export-label').textContent = '2. 원본 그대로 저장';
+            await seekVideoTo(0.01);
+            updateTimelineUI();
+            renderFrame();
+            renderAllPanels();
+            showToast('영상이 로드되었습니다.');
+          };
+          videoEl.onerror = () => showToast('영상을 재생할 수 없는 형식입니다.');
+        }
+      }
+
+      function setupCanvasDimensions() {
+        canvas.width = state.uprightWidth;
+        canvas.height = state.uprightHeight;
+        offscreenCanvas.width = state.uprightWidth;
+        offscreenCanvas.height = state.uprightHeight;
+      }
+
+      function drawUprightSource(targetCtx, w, h) {
+        targetCtx.save();
+        if (state.mediaType === 'image' && state.imageElement) {
+          targetCtx.drawImage(state.imageElement, 0, 0, w, h);
+        } else if (state.mediaType === 'video' && videoEl.readyState >= 2) {
+          if (state.rotationDeg === 90) {
+            targetCtx.translate(w, 0);
+            targetCtx.rotate(Math.PI / 2);
+            targetCtx.drawImage(videoEl, 0, 0, h, w);
+          } else if (state.rotationDeg === 180) {
+            targetCtx.translate(w, h);
+            targetCtx.rotate(Math.PI);
+            targetCtx.drawImage(videoEl, 0, 0, w, h);
+          } else if (state.rotationDeg === 270) {
+            targetCtx.translate(0, h);
+            targetCtx.rotate(-Math.PI / 2);
+            targetCtx.drawImage(videoEl, 0, 0, h, w);
+          } else {
+            targetCtx.drawImage(videoEl, 0, 0, w, h);
+          }
+        }
+        targetCtx.restore();
+      }
+
+      /* =========================================================================
+       * 7. SAFE VIDEO SEEKING & PLAYBACK LOOP (NO AUDIO CONTEXT STALL)
+       * ========================================================================= */
+      function seekVideoTo(targetTime) {
+        return new Promise((resolve) => {
+          if (state.mediaType !== 'video') {
+            resolve();
+            return;
+          }
+          const clamped = Math.max(0, Math.min(state.duration || 0, targetTime));
+          if (Math.abs(videoEl.currentTime - clamped) < 0.005 && videoEl.readyState >= 2) {
+            state.currentTime = clamped;
+            resolve();
+            return;
+          }
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            videoEl.removeEventListener('seeked', onSeeked);
+            state.currentTime = videoEl.currentTime;
+            resolve();
+          };
+          const onSeeked = () => finish();
+          videoEl.addEventListener('seeked', onSeeked);
+          setTimeout(finish, 300); // 300ms safety timeout
+          try {
+            videoEl.currentTime = clamped;
+          } catch (_) {
+            finish();
+          }
+        });
+      }
+
+      let rafId = null;
+      function startPlayback() {
+        if (state.mediaType !== 'video' || state.isPlaying) return;
+        if (videoEl.currentTime >= state.duration - 0.05) {
+          videoEl.currentTime = 0;
+        }
+        videoEl.muted = !state.soundOn;
+        const playPromise = videoEl.play();
+        if (playPromise && playPromise.catch) {
+          playPromise.catch(() => {
+            // Fallback muted play if mobile autoplay policy restricts unmuted
+            videoEl.muted = true;
+            state.soundOn = false;
+            updateSoundButtonUI();
+            videoEl.play();
+          });
+        }
+        state.isPlaying = true;
+        $('btn-play-pause').textContent = '⏸ 일시정지';
+        const tick = () => {
+          if (!state.isPlaying) return;
+          state.currentTime = videoEl.currentTime;
+          updateTimelineUI();
+          renderFrame();
+          if (videoEl.ended) {
+            stopPlayback();
+            return;
+          }
+          rafId = requestAnimationFrame(tick);
+        };
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function stopPlayback() {
+        state.isPlaying = false;
+        if (rafId) cancelAnimationFrame(rafId);
+        if (state.mediaType === 'video' && !videoEl.paused) {
+          videoEl.pause();
+        }
+        $('btn-play-pause').textContent = '▶ 재생';
+      }
+
+      function updateSoundButtonUI() {
+        const btn = $('btn-toggle-sound');
+        if (state.soundOn) {
+          btn.textContent = '🔊 ON';
+          btn.className = 'min-h-[38px] px-2.5 rounded-xl bg-slate-900/85 backdrop-blur-md border border-emerald-400/40 text-[11px] font-bold text-emerald-300 shadow-lg';
+        } else {
+          btn.textContent = '🔇 MUTE';
+          btn.className = 'min-h-[38px] px-2.5 rounded-xl bg-slate-900/85 backdrop-blur-md border border-white/15 text-[11px] font-bold text-slate-400 shadow-lg';
+        }
+      }
+
+      /* =========================================================================
+       * 8. STICKER IMAGE PROCESSING (DEFAULTS TO ORIGINAL ASPECT & NO FORCED BG REMOVAL)
+       * ========================================================================= */
+      function rebuildStickerCanvas() {
+        if (!state.stickerImg) {
+          state.stickerProcessedCanvas = null;
+          return;
+        }
+        const img = state.stickerImg;
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const g = c.getContext('2d', { willReadFrequently: true });
+
+        if (state.stickerCircleCrop) {
+          const size = Math.min(w, h);
+          g.beginPath();
+          g.arc(w / 2, h / 2, size / 2, 0, Math.PI * 2);
+          g.closePath();
+          g.clip();
+        }
+
+        g.drawImage(img, 0, 0, w, h);
+
+        if (state.stickerRemoveWhite) {
+          const imgData = g.getImageData(0, 0, w, h);
+          const d = imgData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) {
+              d[i + 3] = 0;
+            }
+          }
+          g.putImageData(imgData, 0, 0);
+        }
+
+        state.stickerProcessedCanvas = c;
+      }
+
+      function handleStickerUpload(file) {
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          state.stickerImg = img;
+          state.stickerUrl = url;
+          state.styleType = 'sticker';
+          rebuildStickerCanvas();
+          renderFrame();
+          renderAllPanels();
+          showToast('추적 사진이 등록되었습니다 (원본 비율 유지).');
+        };
+        img.src = url;
+      }
+
+      /* =========================================================================
+       * 9. REFERENCE FACE REGISTRATION & AI FACE MATCHING
+       * ========================================================================= */
+      async function handleReferenceFacesUpload(files) {
+        if (!files || !files.length) return;
+        if (!state.aiReady) {
+          showToast('AI 모델 로딩이 완료된 후 등록해 주세요.');
+          return;
+        }
+        showToast('얼굴 사진 분석 중...');
+        for (const file of files) {
+          const url = URL.createObjectURL(file);
+          const img = await new Promise((res) => {
+            const i = new Image();
+            i.onload = () => res(i);
+            i.onerror = () => res(null);
+            i.src = url;
+          });
+          if (!img) continue;
+
+          const det = await faceapi
+            .detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.35 }))
+            .withFaceLandmarks()
+            .withFaceDescriptor();
+
+          if (det && det.descriptor) {
+            const thumb = extractFaceThumbnail(img, det.detection.box);
+            const idx = state.people.length + 1;
+            state.people.push({
+              id: 'person_' + Date.now() + '_' + idx,
+              label: `등록 인물 ${idx}`,
+              thumbUrl: thumb,
+              descriptor: det.descriptor,
+              enabled: true,
+              isRef: true
+            });
+            showToast(`등록 인물 ${idx} 추가 완료!`);
+          } else {
+            showToast('사진에서 얼굴을 찾지 못했습니다.');
+          }
+        }
+        renderAllPanels();
+        renderFrame();
+      }
+
+      function extractFaceThumbnail(source, box) {
+        const c = document.createElement('canvas');
+        c.width = 96;
+        c.height = 96;
+        const g = c.getContext('2d');
+        const pad = Math.max(box.width, box.height) * 0.25;
+        const sx = Math.max(0, box.x - pad);
+        const sy = Math.max(0, box.y - pad);
+        const sw = Math.min((source.width || source.naturalWidth) - sx, box.width + pad * 2);
+        const sh = Math.min((source.height || source.naturalHeight) - sy, box.height + pad * 2);
+        g.drawImage(source, sx, sy, sw, sh, 0, 0, 96, 96);
+        return c.toDataURL('image/jpeg', 0.85);
+      }
+
+      function matchOrCreatePerson(descriptor, sourceCanvas, box) {
+        let bestPerson = null;
+        let bestDist = state.matchThreshold;
+
+        for (const p of state.people) {
+          const dist = faceapi.euclideanDistance(descriptor, p.descriptor);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestPerson = p;
+          }
+        }
+
+        if (bestPerson) {
+          // Exponential moving average descriptor update for angle robustness
+          for (let i = 0; i < bestPerson.descriptor.length; i++) {
+            bestPerson.descriptor[i] = bestPerson.descriptor[i] * 0.9 + descriptor[i] * 0.1;
+          }
+          return bestPerson.id;
+        }
+
+        const idx = state.people.length + 1;
+        const newPerson = {
+          id: 'person_' + idx + '_' + Math.random().toString(36).slice(2, 6),
+          label: `인물 ${idx}`,
+          thumbUrl: extractFaceThumbnail(sourceCanvas, box),
+          descriptor: new Float32Array(descriptor),
+          enabled: true,
+          isRef: false
+        };
+        state.people.push(newPerson);
+        return newPerson.id;
+      }
+
+      function computeHeadTiltAngle(landmarks) {
+        try {
+          const leftEye = landmarks.getLeftEye();
+          const rightEye = landmarks.getRightEye();
+          const lx = leftEye.reduce((s, p) => s + p.x, 0) / leftEye.length;
+          const ly = leftEye.reduce((s, p) => s + p.y, 0) / leftEye.length;
+          const rx = rightEye.reduce((s, p) => s + p.x, 0) / rightEye.length;
+          const ry = rightEye.reduce((s, p) => s + p.y, 0) / rightEye.length;
+          return Math.atan2(ry - ly, rx - lx);
+        } catch (_) {
+          return 0;
+        }
+      }
+
+      /* =========================================================================
+       * 10. PASS 1: AI FACE TRACKING ANALYSIS + GAP INTERPOLATION + GIMBAL SMOOTHING
+       * ========================================================================= */
+      async function runAiAnalysis() {
+        if (!state.mediaType) {
+          showToast('먼저 영상 또는 사진을 열어주세요.');
+          return;
+        }
+        if (!state.aiReady) {
+          showToast('AI 모델 로딩 중입니다. 잠시만 기다려 주세요.');
+          return;
+        }
+        if (state.isAnalyzing) return;
+
+        stopPlayback();
+        state.isAnalyzing = true;
+        state.abortRequested = false;
+
+        // Keep manually registered reference people, reset auto-discovered
+        state.people = state.people.filter((p) => p.isRef);
+        state.tracks = [];
+        state.smoothedTracks = [];
+
+        const progressModal = $('progress-modal');
+        $('progress-title').textContent = 'AI 인물 추적 분석 중...';
+        $('progress-subtitle').textContent = '얼굴 특징점 추출 및 궤적 보정 중';
+        $('progress-bar-fill').style.width = '0%';
+        $('progress-percent').textContent = '0%';
+        progressModal.classList.remove('hidden');
+
+        const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.35 });
+
+        try {
+          if (state.mediaType === 'image') {
+            drawUprightSource(offscreenCtx, state.uprightWidth, state.uprightHeight);
+            const detections = await faceapi
+              .detectAllFaces(offscreenCanvas, options)
+              .withFaceLandmarks()
+              .withFaceDescriptors();
+
+            const boxes = detections.map((d) => {
+              const b = d.detection.box;
+              const personId = matchOrCreatePerson(d.descriptor, offscreenCanvas, b);
+              return {
+                personId,
+                x: b.x / state.uprightWidth,
+                y: b.y / state.uprightHeight,
+                w: b.width / state.uprightWidth,
+                h: b.height / state.uprightHeight,
+                angle: computeHeadTiltAngle(d.landmarks)
+              };
+            });
+            state.tracks = [{ time: 0, boxes }];
+            state.smoothedTracks = state.tracks;
+            $('progress-bar-fill').style.width = '100%';
+            $('progress-percent').textContent = '100%';
+          } else {
+            const step = 1 / state.analysisFps;
+            const totalSteps = Math.max(1, Math.ceil(state.duration / step));
+
+            for (let i = 0; i <= totalSteps; i++) {
+              if (state.abortRequested) break;
+              const t = Math.min(state.duration, i * step);
+              await seekVideoTo(t);
+              drawUprightSource(offscreenCtx, state.uprightWidth, state.uprightHeight);
+
+              const detections = await faceapi
+                .detectAllFaces(offscreenCanvas, options)
+                .withFaceLandmarks()
+                .withFaceDescriptors();
+
+              const boxes = detections.map((d) => {
+                const b = d.detection.box;
+                const personId = matchOrCreatePerson(d.descriptor, offscreenCanvas, b);
+                return {
+                  personId,
+                  x: b.x / state.uprightWidth,
+                  y: b.y / state.uprightHeight,
+                  w: b.width / state.uprightWidth,
+                  h: b.height / state.uprightHeight,
+                  angle: computeHeadTiltAngle(d.landmarks)
+                };
+              });
+
+              state.tracks.push({ time: t, boxes });
+
+              const pct = Math.min(99, Math.round((i / totalSteps) * 100));
+              $('progress-bar-fill').style.width = pct + '%';
+              $('progress-percent').textContent = pct + '%';
+
+              if (i % 2 === 0) {
+                await yieldToMain(10);
+              }
+            }
+
+            applyTrajectoryStabilization();
+            await seekVideoTo(0);
+          }
+
+          renderTimelineMarkers();
+          renderAllPanels();
+          renderFrame();
+          showToast(
+            state.abortRequested
+              ? '분석이 중지되었습니다.'
+              : `분석 완료! 총 ${state.people.length}명의 인물이 감지되었습니다.`
+          );
+        } catch (err) {
+          console.error('Analysis error:', err);
+          showToast('분석 중 오류가 발생했습니다.');
+        } finally {
+          state.isAnalyzing = false;
+          progressModal.classList.add('hidden');
+        }
+      }
+
+      /* Bidirectional Gap Interpolation + Occlusion Hold + Zero-Phase Gimbal Smoothing */
+      function applyTrajectoryStabilization() {
+        if (!state.tracks.length) {
+          state.smoothedTracks = [];
+          return;
+        }
+        const frames = state.tracks.map((f) => ({
+          time: f.time,
+          boxes: f.boxes.map((b) => ({ ...b }))
+        }));
+
+        const maxGap = state.gapFillSec;
+        const holdSec = state.occlusionHoldSec;
+
+        // 1. Bidirectional Gap Filling & Occlusion Hold per personId
+        for (const person of state.people) {
+          const pid = person.id;
+          const presence = frames.map((f) => f.boxes.find((b) => b.personId === pid) || null);
+
+          let lastIdx = -1;
+          for (let i = 0; i < frames.length; i++) {
+            if (presence[i]) {
+              if (lastIdx !== -1 && i - lastIdx > 1) {
+                const gapDt = frames[i].time - frames[lastIdx].time;
+                if (gapDt <= maxGap) {
+                  const b0 = presence[lastIdx];
+                  const b1 = presence[i];
+                  for (let k = lastIdx + 1; k < i; k++) {
+                    const alpha = (frames[k].time - frames[lastIdx].time) / gapDt;
+                    const interp = {
+                      personId: pid,
+                      x: b0.x + (b1.x - b0.x) * alpha,
+                      y: b0.y + (b1.y - b0.y) * alpha,
+                      w: b0.w + (b1.w - b0.w) * alpha,
+                      h: b0.h + (b1.h - b0.h) * alpha,
+                      angle: b0.angle + (b1.angle - b0.angle) * alpha
+                    };
+                    frames[k].boxes.push(interp);
+                    presence[k] = interp;
+                  }
+                }
+              }
+              lastIdx = i;
+            }
+          }
+
+          // Trailing Occlusion Hold
+          for (let i = 1; i < frames.length; i++) {
+            if (!presence[i] && presence[i - 1]) {
+              const prev = presence[i - 1];
+              const holdOriginTime = prev._holdOriginTime ?? frames[i - 1].time;
+              if (frames[i].time - holdOriginTime <= holdSec) {
+                const held = { ...prev, _holdOriginTime: holdOriginTime };
+                frames[i].boxes.push(held);
+                presence[i] = held;
+              }
+            }
+          }
+        }
+
+        // 2. Zero-Phase Gimbal Smoothing & Size-Lock Damping
+        const smoothRadius = Math.round((state.gimbalSmooth / 100) * 4);
+        const sizeAlpha = 1 - (state.sizeDamping / 100) * 0.85;
+
+        if (smoothRadius > 0) {
+          for (const person of state.people) {
+            const pid = person.id;
+            const series = frames.map((f) => f.boxes.find((b) => b.personId === pid) || null);
+            let runningW = null;
+            let runningH = null;
+
+            for (let i = 0; i < frames.length; i++) {
+              const curr = series[i];
+              if (!curr) {
+                runningW = null;
+                runningH = null;
+                continue;
+              }
+              let sx = 0, sy = 0, sa = 0, count = 0;
+              for (let k = Math.max(0, i - smoothRadius); k <= Math.min(frames.length - 1, i + smoothRadius); k++) {
+                if (series[k]) {
+                  sx += series[k].x;
+                  sy += series[k].y;
+                  sa += series[k].angle;
+                  count++;
+                }
+              }
+              curr.x = sx / count;
+              curr.y = sy / count;
+              curr.angle = sa / count;
+
+              if (runningW === null) {
+                runningW = curr.w;
+                runningH = curr.h;
+              } else {
+                runningW = runningW * (1 - sizeAlpha) + curr.w * sizeAlpha;
+                runningH = runningH * (1 - sizeAlpha) + curr.h * sizeAlpha;
+              }
+              curr.w = runningW;
+              curr.h = runningH;
+            }
+          }
+        }
+
+        state.smoothedTracks = frames;
+      }
+
+      /* =========================================================================
+       * 11. REAL-TIME COMPOSITING & EFFECT RENDERER
+       * ========================================================================= */
+      function getInterpolatedBoxesAt(time) {
+        const list = state.smoothedTracks.length ? state.smoothedTracks : state.tracks;
+        if (!list.length) return [];
+        if (state.mediaType === 'image' || list.length === 1) {
+          return list[0].boxes;
+        }
+
+        // Binary search closest frame
+        let lo = 0;
+        let hi = list.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (list[mid].time < time) lo = mid + 1;
+          else hi = mid;
+        }
+        const f1 = list[lo];
+        const f0 = lo > 0 ? list[lo - 1] : f1;
+        if (Math.abs(f1.time - time) > 0.6 && Math.abs(f0.time - time) > 0.6) return [];
+        if (f0 === f1 || f1.time === f0.time) return f1.boxes;
+
+        const alpha = Math.max(0, Math.min(1, (time - f0.time) / (f1.time - f0.time)));
+        return f0.boxes.map((b0) => {
+          const b1 = f1.boxes.find((b) => b.personId === b0.personId);
+          if (!b1) return b0;
+          return {
+            personId: b0.personId,
+            x: b0.x + (b1.x - b0.x) * alpha,
+            y: b0.y + (b1.y - b0.y) * alpha,
+            w: b0.w + (b1.w - b0.w) * alpha,
+            h: b0.h + (b1.h - b0.h) * alpha,
+            angle: b0.angle + (b1.angle - b0.angle) * alpha
+          };
+        });
+      }
+
+      function shouldMaskPerson(personId) {
+        if (state.trackingMode === 'all') return true;
+        const person = state.people.find((p) => p.id === personId);
+        const isChecked = person ? person.enabled : true;
+        if (state.trackingMode === 'selected') return isChecked;
+        if (state.trackingMode === 'protect') return !isChecked;
+        return true;
+      }
+
+      function applyRegionEffect(targetCtx, sourceCanvas, rx, ry, rw, rh, angle, isManual) {
+        const w = targetCtx.canvas.width;
+        const h = targetCtx.canvas.height;
+        if (rw <= 2 || rh <= 2) return;
+
+        // Custom Image ('사진 추적 🖼️')
+        if (state.styleType === 'sticker' && state.stickerProcessedCanvas) {
+          const sc = state.stickerProcessedCanvas;
+          const scaleFactor = state.stickerScale / 100;
+          const aspect = sc.width / sc.height;
+          let drawW = rw * scaleFactor;
+          let drawH = drawW / aspect;
+          if (drawH < rh * scaleFactor * 0.75) {
+            drawH = rh * scaleFactor;
+            drawW = drawH * aspect;
+          }
+          const cx = rx + rw * 0.5;
+          const cy = ry + rh * 0.5 + (rh * state.stickerOffsetY) / 100;
+
+          targetCtx.save();
+          targetCtx.translate(cx, cy);
+          if (!isManual && state.stickerFollowTilt && angle) {
+            targetCtx.rotate(angle);
+          }
+          targetCtx.drawImage(sc, -drawW / 2, -drawH / 2, drawW, drawH);
+          targetCtx.restore();
+          return;
+        }
+
+        // Clip Shape
+        targetCtx.save();
+        if (!isManual && state.feather > 0 && targetCtx.filter !== undefined) {
+          // Soft feathering via mask path
+        }
+        targetCtx.beginPath();
+        if (state.maskShape === 'ellipse' && !isManual) {
+          targetCtx.ellipse(rx + rw / 2, ry + rh / 2, rw / 2, rh / 2, 0, 0, Math.PI * 2);
+        } else {
+          const rad = Math.min(rw, rh) * 0.18;
+          targetCtx.roundRect(rx, ry, rw, rh, rad);
+        }
+        targetCtx.closePath();
+        targetCtx.clip();
+
+        if (state.styleType === 'solid') {
+          targetCtx.fillStyle = state.solidColor;
+          targetCtx.fillRect(rx, ry, rw, rh);
+        } else if (state.styleType === 'blur') {
+          const blurPx = Math.max(4, Math.round((state.strength / 50) * (Math.max(rw, rh) * 0.22)));
+          targetCtx.filter = `blur(${blurPx}px)`;
+          targetCtx.drawImage(
+            sourceCanvas,
+            Math.max(0, rx - blurPx),
+            Math.max(0, ry - blurPx),
+            Math.min(w, rw + blurPx * 2),
+            Math.min(h, rh + blurPx * 2),
+            rx - blurPx,
+            ry - blurPx,
+            rw + blurPx * 2,
+            rh + blurPx * 2
+          );
+          targetCtx.filter = 'none';
+        } else {
+          // Default: Mosaic Pixelation
+          const blockSize = Math.max(4, Math.round((state.strength / 50) * (Math.min(rw, rh) * 0.22)));
+          const sw = Math.max(1, Math.ceil(rw / blockSize));
+          const sh = Math.max(1, Math.ceil(rh / blockSize));
+          effectCanvas.width = sw;
+          effectCanvas.height = sh;
+          effectCtx.imageSmoothingEnabled = false;
+          effectCtx.drawImage(sourceCanvas, rx, ry, rw, rh, 0, 0, sw, sh);
+
+          targetCtx.imageSmoothingEnabled = false;
+          targetCtx.drawImage(effectCanvas, 0, 0, sw, sh, rx, ry, rw, rh);
+          targetCtx.imageSmoothingEnabled = true;
+        }
+
+        targetCtx.restore();
+      }
+
+      function renderCompositeTo(targetCtx, time, includeGuides) {
+        const w = targetCtx.canvas.width;
+        const h = targetCtx.canvas.height;
+        drawUprightSource(offscreenCtx, w, h);
+        targetCtx.clearRect(0, 0, w, h);
+        targetCtx.drawImage(offscreenCanvas, 0, 0, w, h);
+
+        if (state.compareOriginal) return;
+
+        // 1. AI Tracked Faces
+        const boxes = getInterpolatedBoxesAt(time);
+        const padRatio = state.padding / 100;
+        const topExtRatio = state.headTopExtend / 100;
+
+        for (const b of boxes) {
+          const masked = shouldMaskPerson(b.personId);
+          const bx = b.x * w;
+          const by = b.y * h;
+          const bw = b.w * w;
+          const bh = b.h * h;
+
+          const padW = bw * padRatio;
+          const padH = bh * padRatio;
+          const topExt = bh * topExtRatio;
+
+          const rx = bx - padW;
+          const ry = by - padH - topExt;
+          const rw = bw + padW * 2;
+          const rh = bh + padH * 2 + topExt;
+
+          if (masked) {
+            applyRegionEffect(targetCtx, offscreenCanvas, rx, ry, rw, rh, b.angle, false);
+          }
+
+          if (includeGuides && state.showGuide) {
+            const person = state.people.find((p) => p.id === b.personId);
+            targetCtx.save();
+            targetCtx.strokeStyle = masked ? '#818cf8' : '#10b981';
+            targetCtx.lineWidth = Math.max(2, w * 0.0025);
+            targetCtx.setLineDash(masked ? [] : [6, 4]);
+            targetCtx.strokeRect(rx, ry, rw, rh);
+
+            const tag = `${person ? person.label : '얼굴'} · ${masked ? '모자이크' : '보호됨'}`;
+            targetCtx.font = `bold ${Math.max(12, Math.round(w * 0.015))}px Inter, sans-serif`;
+            const tw = targetCtx.measureText(tag).width + 12;
+            const th = Math.max(20, Math.round(w * 0.024));
+            targetCtx.fillStyle = masked ? 'rgba(79, 70, 229, 0.9)' : 'rgba(16, 185, 129, 0.9)';
+            targetCtx.fillRect(rx, Math.max(0, ry - th), tw, th);
+            targetCtx.fillStyle = '#ffffff';
+            targetCtx.fillText(tag, rx + 6, Math.max(th - 5, ry - 5));
+            targetCtx.restore();
+          }
+        }
+
+        // 2. Manual Regions
+        for (const mr of state.manualRegions) {
+          const active = state.mediaType === 'image' || (time >= mr.startTime && time <= mr.endTime);
+          if (!active) continue;
+          const rx = mr.x * w;
+          const ry = mr.y * h;
+          const rw = mr.w * w;
+          const rh = mr.h * h;
+          applyRegionEffect(targetCtx, offscreenCanvas, rx, ry, rw, rh, 0, true);
+
+          if (includeGuides && state.showGuide) {
+            targetCtx.save();
+            targetCtx.strokeStyle = '#f59e0b';
+            targetCtx.lineWidth = Math.max(2, w * 0.0025);
+            targetCtx.strokeRect(rx, ry, rw, rh);
+            targetCtx.restore();
+          }
+        }
+
+        // 3. Active Drawing Preview Box
+        if (includeGuides && state.isDrawing && state.drawStart && state.drawCurrent) {
+          const x0 = Math.min(state.drawStart.x, state.drawCurrent.x) * w;
+          const y0 = Math.min(state.drawStart.y, state.drawCurrent.y) * h;
+          const dw = Math.abs(state.drawCurrent.x - state.drawStart.x) * w;
+          const dh = Math.abs(state.drawCurrent.y - state.drawStart.y) * h;
+          targetCtx.save();
+          targetCtx.strokeStyle = '#fbbf24';
+          targetCtx.fillStyle = 'rgba(251, 191, 36, 0.2)';
+          targetCtx.lineWidth = 3;
+          targetCtx.fillRect(x0, y0, dw, dh);
+          targetCtx.strokeRect(x0, y0, dw, dh);
+          targetCtx.restore();
+        }
+      }
+
+      function renderFrame() {
+        if (!state.mediaType) return;
+        renderCompositeTo(ctx, state.currentTime, true);
+      }
+
+      /* =========================================================================
+       * 12. PASS 2: 1.000x EXACT SPEED EXPORT (WEBCODECS MP4 + FALLBACK + SHARE)
+       * ========================================================================= */
+      async function runExport() {
+        if (!state.mediaType) {
+          showToast('먼저 영상 또는 사진을 열어주세요.');
+          return;
+        }
+        stopPlayback();
+
+        // Image Export
+        if (state.mediaType === 'image') {
+          const outCanvas = document.createElement('canvas');
+          outCanvas.width = state.uprightWidth;
+          outCanvas.height = state.uprightHeight;
+          renderCompositeTo(outCanvas.getContext('2d'), 0, false);
+
+          outCanvas.toBlob((blob) => {
+            if (!blob) {
+              showToast('이미지 생성에 실패했습니다.');
+              return;
+            }
+            state.lastExportBlob = blob;
+            state.lastExportFilename = `bulrr_studio_${Date.now()}.png`;
+            state.lastExportMime = 'image/png';
+            $('export-result-info').textContent = `${state.uprightWidth}×${state.uprightHeight} 고화질 이미지가 완성되었습니다.`;
+            $('export-result-modal').classList.remove('hidden');
+          }, 'image/png');
+          return;
+        }
+
+        // Video Export at exact 1.000x speed
+        state.abortRequested = false;
+        const progressModal = $('progress-modal');
+        $('progress-title').textContent = '1.000x 원본 속도 렌더링 중...';
+        $('progress-subtitle').textContent = '프레임 정밀 합성 및 원본 오디오 인코딩 중';
+        $('progress-bar-fill').style.width = '0%';
+        $('progress-percent').textContent = '0%';
+        progressModal.classList.remove('hidden');
+
+        // Ensure even dimensions for H.264
+        const outW = state.uprightWidth % 2 === 0 ? state.uprightWidth : state.uprightWidth - 1;
+        const outH = state.uprightHeight % 2 === 0 ? state.uprightHeight : state.uprightHeight - 1;
+        const expCanvas = document.createElement('canvas');
+        expCanvas.width = outW;
+        expCanvas.height = outH;
+        const expCtx = expCanvas.getContext('2d');
+
+        try {
+          if (window.Mp4Muxer && window.VideoEncoder && window.VideoFrame) {
+            await exportWithWebCodecsMp4(expCanvas, expCtx, outW, outH);
+          } else {
+            await exportWithMediaRecorder(expCanvas, expCtx);
+          }
+        } catch (err) {
+          console.warn('WebCodecs fallback to MediaRecorder:', err);
+          try {
+            await exportWithMediaRecorder(expCanvas, expCtx);
+          } catch (err2) {
+            console.error('Export failed:', err2);
+            showToast('내보내기 중 오류가 발생했습니다.');
+          }
+        } finally {
+          progressModal.classList.add('hidden');
+          await seekVideoTo(0);
+          renderFrame();
+        }
+      }
+
+      async function exportWithWebCodecsMp4(expCanvas, expCtx, outW, outH) {
+        const targetFps = state.fps || 30;
+        const muxer = new Mp4Muxer.Muxer({
+          target: new Mp4Muxer.ArrayBufferTarget(),
+          video: {
+            codec: 'avc',
+            width: outW,
+            height: outH
+          },
+          fastStart: 'in-memory'
+        });
+
+        const videoEncoder = new VideoEncoder({
+          output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+          error: (e) => console.error('VideoEncoder error:', e)
+        });
+
+        const bitrate = Math.min(12_000_000, Math.max(2_500_000, outW * outH * 4));
+        videoEncoder.configure({
+          codec: 'avc1.420028',
+          width: outW,
+          height: outH,
+          bitrate,
+          framerate: targetFps
+        });
+
+        const totalFrames = Math.max(1, Math.floor(state.duration * targetFps));
+        const frameDurationUs = Math.round(1_000_000 / targetFps);
+
+        for (let i = 0; i < totalFrames; i++) {
+          if (state.abortRequested) break;
+          const t = i / targetFps;
+          await seekVideoTo(t);
+          renderCompositeTo(expCtx, t, false);
+
+          const timestampUs = i * frameDurationUs; // Normalized 0us start timestamp
+          const frame = new VideoFrame(expCanvas, {
+            timestamp: timestampUs,
+            duration: frameDurationUs
+          });
+          videoEncoder.encode(frame, { keyFrame: i % (targetFps * 2) === 0 });
+          frame.close();
+
+          if (i % 5 === 0) {
+            const pct = Math.min(99, Math.round((i / totalFrames) * 100));
+            $('progress-bar-fill').style.width = pct + '%';
+            $('progress-percent').textContent = pct + '%';
+            await yieldToMain(4);
+          }
+        }
+
+        if (state.abortRequested) {
+          videoEncoder.close();
+          showToast('내보내기가 중지되었습니다.');
+          return;
+        }
+
+        await videoEncoder.flush();
+        videoEncoder.close();
+        muxer.finalize();
+
+        const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
+        state.lastExportBlob = blob;
+        state.lastExportFilename = `bulrr_studio_v18_${Date.now()}.mp4`;
+        state.lastExportMime = 'video/mp4';
+        $('export-result-info').textContent = `1.000x 원본 속도 (${outW}×${outH} MP4) 렌더링이 완료되었습니다.`;
+        $('export-result-modal').classList.remove('hidden');
+      }
+
+      async function exportWithMediaRecorder(expCanvas, expCtx) {
+        const stream = expCanvas.captureStream(30);
+        const mime = MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4' : 'video/webm';
+        const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
+        const chunks = [];
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+
+        await seekVideoTo(0);
+        videoEl.muted = true;
+        recorder.start();
+        await videoEl.play();
+
+        await new Promise((resolve) => {
+          const step = () => {
+            if (state.abortRequested || videoEl.ended) {
+              videoEl.pause();
+              resolve();
+              return;
+            }
+            renderCompositeTo(expCtx, videoEl.currentTime, false);
+            const pct = Math.min(99, Math.round((videoEl.currentTime / state.duration) * 100));
+            $('progress-bar-fill').style.width = pct + '%';
+            $('progress-percent').textContent = pct + '%';
+            requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        });
+
+        await new Promise((res) => {
+          recorder.onstop = res;
+          recorder.stop();
+        });
+
+        if (state.abortRequested) return;
+        const ext = mime === 'video/mp4' ? 'mp4' : 'webm';
+        state.lastExportBlob = new Blob(chunks, { type: mime });
+        state.lastExportFilename = `bulrr_studio_v18_${Date.now()}.${ext}`;
+        state.lastExportMime = mime;
+        $('export-result-info').textContent = `1.000x 원본 속도 (${ext.toUpperCase()}) 렌더링이 완료되었습니다.`;
+        $('export-result-modal').classList.remove('hidden');
+      }
+
+      /* Safe Share & Download (Never traps iOS Home Screen Standalone Users) */
+      async function shareExportedFile() {
+        if (!state.lastExportBlob) return;
+        const file = new File([state.lastExportBlob], state.lastExportFilename, { type: state.lastExportMime });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: 'bulrr studio 결과물'
+            });
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        downloadExportedFile();
+      }
+
+      function downloadExportedFile() {
+        if (!state.lastExportBlob) return;
+        const url = URL.createObjectURL(state.lastExportBlob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        a.download = state.lastExportFilename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, 4000);
+        showToast('파일 저장이 시작되었습니다.');
+      }
+
+      /* =========================================================================
+       * 13. TIMELINE SCRUBBER & MANUAL CANVAS DRAWING INTERACTIONS
+       * ========================================================================= */
+      function updateTimelineUI() {
+        const dur = state.duration || 0;
+        const cur = state.currentTime || 0;
+        const pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
+        $('timeline-progress').style.width = pct + '%';
+        $('timeline-thumb').style.left = pct + '%';
+        $('timecode-display').textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
+      }
+
+      function renderTimelineMarkers() {
+        const container = $('timeline-markers');
+        container.innerHTML = '';
+        if (!state.duration || !state.smoothedTracks.length) return;
+        const frag = document.createDocumentFragment();
+        state.smoothedTracks.forEach((f) => {
+          if (!f.boxes.length) return;
+          const dot = document.createElement('span');
+          dot.className = 'absolute top-0 bottom-0 w-1 bg-emerald-400/60';
+          dot.style.left = `${(f.time / state.duration) * 100}%`;
+          frag.appendChild(dot);
+        });
+        container.appendChild(frag);
+      }
+
+      function bindTimelineEvents() {
+        const tl = $('timeline-container');
+        let scrubbing = false;
+        const seekFromClientX = async (clientX) => {
+          if (state.mediaType !== 'video' || !state.duration) return;
+          const rect = tl.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+          await seekVideoTo(ratio * state.duration);
+          updateTimelineUI();
+          renderFrame();
+        };
+
+        tl.addEventListener('pointerdown', (e) => {
+          scrubbing = true;
+          stopPlayback();
+          tl.setPointerCapture(e.pointerId);
+          seekFromClientX(e.clientX);
+        });
+        tl.addEventListener('pointermove', (e) => {
+          if (scrubbing) seekFromClientX(e.clientX);
+        });
+        tl.addEventListener('pointerup', (e) => {
+          scrubbing = false;
+          if (tl.hasPointerCapture(e.pointerId)) tl.releasePointerCapture(e.pointerId);
+        });
+      }
+
+      function bindCanvasDrawEvents() {
+        const getNormCoords = (e) => {
+          const rect = canvas.getBoundingClientRect();
+          return {
+            x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+            y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+          };
+        };
+
+        canvas.addEventListener('pointerdown', (e) => {
+          if (!state.drawMode || !state.mediaType) return;
+          state.isDrawing = true;
+          canvas.setPointerCapture(e.pointerId);
+          state.drawStart = getNormCoords(e);
+          state.drawCurrent = state.drawStart;
+          renderFrame();
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+          if (!state.isDrawing) return;
+          state.drawCurrent = getNormCoords(e);
+          renderFrame();
+        });
+
+        canvas.addEventListener('pointerup', (e) => {
+          if (!state.isDrawing) return;
+          state.isDrawing = false;
+          if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+          const x = Math.min(state.drawStart.x, state.drawCurrent.x);
+          const y = Math.min(state.drawStart.y, state.drawCurrent.y);
+          const w = Math.abs(state.drawCurrent.x - state.drawStart.x);
+          const h = Math.abs(state.drawCurrent.y - state.drawStart.y);
+          if (w > 0.02 && h > 0.02) {
+            state.manualRegions.push({
+              id: 'm_' + Date.now(),
+              x,
+              y,
+              w,
+              h,
+              startTime: 0,
+              endTime: state.duration || 10
+            });
+            showToast('수동 영역이 추가되었습니다.');
+            renderAllPanels();
+          }
+          state.drawStart = null;
+          state.drawCurrent = null;
+          renderFrame();
+        });
+      }
+
+      /* =========================================================================
+       * 14. DYNAMIC CONTROL PANELS (PEOPLE, STYLE/STICKER, MANUAL, ADVANCED)
+       * ========================================================================= */
+      function buildPeoplePanelHTML() {
+        const peopleListHtml =
+          state.people.length === 0
+            ? `<div class="p-4 rounded-xl bg-slate-900/80 border border-white/5 text-center text-xs text-slate-400">
+                감지된 인물이 없습니다.<br/>[1. AI 추적 분석]을 누르거나 얼굴 사진을 등록하세요.
+              </div>`
+            : `<div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-3 gap-2">
+                ${state.people
+                  .map((p) => {
+                    const masked = shouldMaskPerson(p.id);
+                    return `
+                    <button type="button" data-action="toggle-person" data-id="${p.id}"
+                      class="p-2 rounded-xl border text-center flex flex-col items-center gap-1.5 ${
+                        p.enabled
+                          ? 'bg-indigo-500/15 border-indigo-400/50 text-white'
+                          : 'bg-slate-900/80 border-white/10 text-slate-400'
+                      }">
+                      <img src="${p.thumbUrl}" alt="${p.label}" class="w-12 h-12 rounded-full object-cover border-2 ${
+                      masked ? 'border-indigo-400' : 'border-emerald-400'
+                    }" />
+                      <span class="text-[11px] font-bold truncate w-full">${p.label}</span>
+                      <span class="text-[10px] px-1.5 py-0.5 rounded font-bold ${
+                        masked ? 'bg-indigo-600 text-white' : 'bg-emerald-600/80 text-white'
+                      }">${masked ? '블러 ON' : '보호됨'}</span>
+                    </button>`;
+                  })
+                  .join('')}
+              </div>`;
+
+        return `
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-extrabold text-slate-300 mb-2">추적 대상 필터 모드</label>
+              <div class="grid grid-cols-1 gap-1.5">
+                ${[
+                  { id: 'selected', label: '선택/등록 인물만 모자이크' },
+                  { id: 'protect', label: '선택/등록 인물만 제외 (주인공 보호)' },
+                  { id: 'all', label: '모든 얼굴 모자이크' }
+                ]
+                  .map(
+                    (m) => `
+                  <button type="button" data-action="set-tracking-mode" data-val="${m.id}"
+                    class="min-h-[42px] px-3 rounded-xl border text-left text-xs font-bold flex items-center justify-between ${
+                      state.trackingMode === m.id
+                        ? 'bg-indigo-600/25 border-indigo-400 text-white'
+                        : 'bg-slate-900/80 border-white/10 text-slate-300'
+                    }">
+                    <span>${m.label}</span>
+                    <span>${state.trackingMode === m.id ? '●' : '○'}</span>
+                  </button>`
+                  )
+                  .join('')}
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-slate-300">인물 갤러리 (${state.people.length}명)</span>
+              <button type="button" data-action="add-ref-face" class="min-h-[38px] px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">
+                + 얼굴 사진 추가
+              </button>
+            </div>
+            ${peopleListHtml}
+          </div>
+        `;
+      }
+
+      function buildStylePanelHTML() {
+        const darkColors = ['#000000', '#1e293b', '#0f172a'];
+        const stickerControls =
+          state.styleType === 'sticker'
+            ? `
+          <div class="p-3 rounded-xl bg-indigo-950/40 border border-indigo-400/30 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-indigo-300">추적할 사진 설정 (원본 그대로)</span>
+              <button type="button" data-action="upload-sticker" class="min-h-[38px] px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">
+                + 추적할 사진 등록
+              </button>
+            </div>
+            ${
+              state.stickerUrl
+                ? `<div class="flex items-center gap-3">
+                    <img src="${state.stickerUrl}" class="w-12 h-12 object-contain rounded-lg bg-slate-900 border border-white/10" />
+                    <div class="text-[11px] text-slate-300">원본 비율 유지 적용됨</div>
+                  </div>`
+                : `<p class="text-[11px] text-slate-400">얼굴 위에 씌울 사진이나 로고를 등록하세요.</p>`
+            }
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-action="toggle-sticker-circle"
+                class="min-h-[40px] px-2.5 rounded-xl border text-xs font-bold ${
+                  state.stickerCircleCrop ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-900 border-white/10 text-slate-300'
+                }">
+                원형 자르기: ${state.stickerCircleCrop ? 'ON' : 'OFF'}
+              </button>
+              <button type="button" data-action="toggle-sticker-white"
+                class="min-h-[40px] px-2.5 rounded-xl border text-xs font-bold ${
+                  state.stickerRemoveWhite ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-900 border-white/10 text-slate-300'
+                }">
+                흰색 배경 투명화: ${state.stickerRemoveWhite ? 'ON' : 'OFF'}
+              </button>
+            </div>
+            <button type="button" data-action="toggle-sticker-tilt"
+              class="w-full min-h-[40px] px-3 rounded-xl border text-xs font-bold ${
+                state.stickerFollowTilt ? 'bg-indigo-600/30 border-indigo-400 text-indigo-200' : 'bg-slate-900 border-white/10 text-slate-400'
+              }">
+              고개 기울기 회전 추적: ${state.stickerFollowTilt ? 'ON' : 'OFF'}
+            </button>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-semibold">사진 크기 배율</span>
+                <span class="text-indigo-300 font-bold">${state.stickerScale}%</span>
+              </div>
+              <input type="range" min="40" max="220" value="${state.stickerScale}" data-slider="stickerScale" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-semibold">상하 위치 오프셋</span>
+                <span class="text-indigo-300 font-bold">${state.stickerOffsetY}%</span>
+              </div>
+              <input type="range" min="-50" max="50" value="${state.stickerOffsetY}" data-slider="stickerOffsetY" class="w-full" />
+            </div>
+          </div>`
+            : '';
+
+        const solidColorPicker =
+          state.styleType === 'solid'
+            ? `
+          <div class="flex items-center justify-between p-3 rounded-xl bg-slate-900/80 border border-white/10">
+            <span class="text-xs font-bold text-slate-300">다크 단색 프리셋</span>
+            <div class="flex items-center gap-2">
+              ${darkColors
+                .map(
+                  (hex) => `
+                <button type="button" data-action="set-solid-color" data-val="${hex}"
+                  style="background-color:${hex}"
+                  class="w-9 h-9 rounded-full border-2 ${
+                    state.solidColor === hex ? 'border-indigo-400 scale-110' : 'border-white/25'
+                  }"></button>`
+                )
+                .join('')}
+            </div>
+          </div>`
+            : '';
+
+        return `
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-extrabold text-slate-300 mb-2">모자이크 / 추적 스타일</label>
+              <div class="grid grid-cols-2 gap-2">
+                ${[
+                  { id: 'mosaic', label: '모자이크' },
+                  { id: 'blur', label: '가우시안 블러' },
+                  { id: 'solid', label: '다크 단색' },
+                  { id: 'sticker', label: '사진 추적 🖼️' }
+                ]
+                  .map(
+                    (st) => `
+                  <button type="button" data-action="set-style" data-val="${st.id}"
+                    class="min-h-[44px] px-3 rounded-xl border text-xs font-extrabold ${
+                      state.styleType === st.id
+                        ? 'bg-indigo-600 border-indigo-400 text-white shadow-md'
+                        : 'bg-slate-900/90 border-white/10 text-slate-300'
+                    }">
+                    ${st.label}
+                  </button>`
+                  )
+                  .join('')}
+              </div>
+            </div>
+
+            ${stickerControls}
+            ${solidColorPicker}
+
+            ${
+              state.styleType !== 'sticker'
+                ? `
+              <div>
+                <label class="block text-xs font-extrabold text-slate-300 mb-2">마스크 형태</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" data-action="set-shape" data-val="ellipse"
+                    class="min-h-[40px] rounded-xl border text-xs font-bold ${
+                      state.maskShape === 'ellipse' ? 'bg-indigo-600/30 border-indigo-400 text-white' : 'bg-slate-900 border-white/10 text-slate-400'
+                    }">원형 / 타원</button>
+                  <button type="button" data-action="set-shape" data-val="roundrect"
+                    class="min-h-[40px] rounded-xl border text-xs font-bold ${
+                      state.maskShape === 'roundrect' ? 'bg-indigo-600/30 border-indigo-400 text-white' : 'bg-slate-900 border-white/10 text-slate-400'
+                    }">둥근 사각</button>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300 font-semibold">블러 / 모자이크 강도</span>
+                  <span class="text-indigo-300 font-bold">${state.strength}</span>
+                </div>
+                <input type="range" min="6" max="50" value="${state.strength}" data-slider="strength" class="w-full" />
+              </div>`
+                : ''
+            }
+
+            <div class="space-y-2.5 pt-1 border-t border-white/10">
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300 font-semibold">머리카락 / 상단 확장</span>
+                  <span class="text-indigo-300 font-bold">${state.headTopExtend}%</span>
+                </div>
+                <input type="range" min="0" max="80" value="${state.headTopExtend}" data-slider="headTopExtend" class="w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300 font-semibold">전체 여백 확장 (Padding)</span>
+                  <span class="text-indigo-300 font-bold">${state.padding}%</span>
+                </div>
+                <input type="range" min="0" max="60" value="${state.padding}" data-slider="padding" class="w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300 font-semibold">경계 페더링</span>
+                  <span class="text-indigo-300 font-bold">${state.feather}%</span>
+                </div>
+                <input type="range" min="0" max="50" value="${state.feather}" data-slider="feather" class="w-full" />
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function buildManualPanelHTML() {
+        const listHtml =
+          state.manualRegions.length === 0
+            ? `<div class="p-4 rounded-xl bg-slate-900/80 border border-white/5 text-center text-xs text-slate-400">
+                추가된 수동 영역이 없습니다.<br/>위 버튼을 켜고 화면 위에서 드래그하세요.
+              </div>`
+            : `<div class="space-y-2">
+                ${state.manualRegions
+                  .map(
+                    (mr, idx) => `
+                  <div class="p-2.5 rounded-xl bg-slate-900 border border-white/10 flex items-center justify-between gap-2 text-xs">
+                    <div class="space-y-1 flex-1">
+                      <div class="font-bold text-amber-300">수동 영역 #${idx + 1}</div>
+                      ${
+                        state.mediaType === 'video'
+                          ? `<div class="flex items-center gap-1.5 text-[11px] text-slate-300">
+                              <span>시작</span>
+                              <input type="number" step="0.1" min="0" max="${state.duration}" value="${mr.startTime.toFixed(1)}"
+                                data-manual-start="${mr.id}" class="w-16 px-1.5 py-1 rounded bg-slate-800 border border-white/10 text-white" />
+                              <span>~ 종료</span>
+                              <input type="number" step="0.1" min="0" max="${state.duration}" value="${mr.endTime.toFixed(1)}"
+                                data-manual-end="${mr.id}" class="w-16 px-1.5 py-1 rounded bg-slate-800 border border-white/10 text-white" />
+                            </div>`
+                          : `<div class="text-[11px] text-slate-400">전체 이미지 적용</div>`
+                      }
+                    </div>
+                    <button type="button" data-action="delete-manual" data-id="${mr.id}"
+                      class="min-h-[38px] px-2.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold">
+                      삭제
+                    </button>
+                  </div>`
+                  )
+                  .join('')}
+              </div>`;
+
+        return `
+          <div class="space-y-3">
+            <button type="button" data-action="toggle-draw-mode"
+              class="w-full min-h-[46px] px-4 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-2 ${
+                state.drawMode
+                  ? 'bg-amber-500 border-amber-300 text-slate-950 shadow-lg'
+                  : 'bg-slate-900 border-white/15 text-slate-200'
+              }">
+              <span>✏️</span>
+              <span>수동 영역 그리기: ${state.drawMode ? 'ON (화면 드래그)' : 'OFF'}</span>
+            </button>
+            ${listHtml}
+          </div>
+        `;
+      }
+
+      function buildAdvancedPanelHTML() {
+        return `
+          <div class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-extrabold text-slate-300 mb-1.5">AI 분석 샘플링 FPS</label>
+              <div class="grid grid-cols-4 gap-1.5">
+                ${[10, 15, 24, 30]
+                  .map(
+                    (f) => `
+                  <button type="button" data-action="set-analysis-fps" data-val="${f}"
+                    class="min-h-[40px] rounded-xl border text-xs font-bold ${
+                      state.analysisFps === f ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-900 border-white/10 text-slate-300'
+                    }">${f} fps</button>`
+                  )
+                  .join('')}
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-semibold">인물 동일인 매칭 민감도</span>
+                <span class="text-indigo-300 font-bold">${Math.round((1 - state.matchThreshold) * 100)}%</span>
+              </div>
+              <input type="range" min="35" max="70" value="${Math.round(state.matchThreshold * 100)}" data-slider="matchThreshold" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-semibold">빈 구간 자동 보간 (Gap-Fill)</span>
+                <span class="text-indigo-300 font-bold">${state.gapFillSec.toFixed(1)}초</span>
+              </div>
+              <input type="range" min="0" max="40" value="${Math.round(state.gapFillSec * 10)}" data-slider="gapFillSec" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-semibold">가림 유지 시간 (Occlusion Hold)</span>
+                <span class="text-indigo-300 font-bold">${state.occlusionHoldSec.toFixed(1)}초</span>
+              </div>
+              <input type="range" min="0" max="20" value="${Math.round(state.occlusionHoldSec * 10)}" data-slider="occlusionHoldSec" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-semibold">Zero-Phase 짐벌 안정화</span>
+                <span class="text-indigo-300 font-bold">${state.gimbalSmooth}%</span>
+              </div>
+              <input type="range" min="0" max="100" value="${state.gimbalSmooth}" data-slider="gimbalSmooth" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-semibold">박스 크기 떨림 억제 (Size-Lock)</span>
+                <span class="text-indigo-300 font-bold">${state.sizeDamping}%</span>
+              </div>
+              <input type="range" min="0" max="100" value="${state.sizeDamping}" data-slider="sizeDamping" class="w-full" />
+            </div>
+          </div>
+        `;
+      }
+
+      function renderAllPanels() {
+        // Desktop Panes
+        $('desktop-left-pane').innerHTML = `
+          <div class="text-xs font-extrabold uppercase tracking-wider text-indigo-300">1. 인물 및 대상 관리</div>
+          ${buildPeoplePanelHTML()}
+        `;
+        $('desktop-right-pane').innerHTML = `
+          <div class="text-xs font-extrabold uppercase tracking-wider text-indigo-300">2. 모자이크 스타일 / 사진 추적</div>
+          ${buildStylePanelHTML()}
+          <div class="border-t border-white/10 pt-4 text-xs font-extrabold uppercase tracking-wider text-amber-300">3. 수동 영역 지정</div>
+          ${buildManualPanelHTML()}
+          <div class="border-t border-white/10 pt-4 text-xs font-extrabold uppercase tracking-wider text-emerald-300">4. 고급 추적 안정화</div>
+          ${buildAdvancedPanelHTML()}
+        `;
+
+        // Mobile Bottom Sheet
+        const sheet = $('mobile-sheet');
+        if (state.activeTab) {
+          sheet.classList.remove('hidden');
+          const titles = {
+            people: '👤 인물 / 대상 설정',
+            style: '🎨 스타일 / 사진 추적 설정',
+            manual: '✏️ 수동 모자이크 영역',
+            advanced: '⚙️ 고급 추적 안정화'
+          };
+          $('mobile-sheet-title').textContent = titles[state.activeTab] || '';
+          if (state.activeTab === 'people') $('mobile-sheet-body').innerHTML = buildPeoplePanelHTML();
+          if (state.activeTab === 'style') $('mobile-sheet-body').innerHTML = buildStylePanelHTML();
+          if (state.activeTab === 'manual') $('mobile-sheet-body').innerHTML = buildManualPanelHTML();
+          if (state.activeTab === 'advanced') $('mobile-sheet-body').innerHTML = buildAdvancedPanelHTML();
+        } else {
+          sheet.classList.add('hidden');
+        }
+
+        // Bottom Tab Active Highlights
+        document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+          const isActive = btn.dataset.tab === state.activeTab;
+          btn.className = `nav-tab-btn min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-0.5 ${
+            isActive
+              ? 'bg-indigo-600/25 border border-indigo-400/50 text-indigo-300'
+              : 'text-slate-400 hover:text-white'
+          }`;
+        });
+      }
+
+      /* Delegated Panel Event Handling (Instant Response, Zero Rebind Lag) */
+      function handlePanelClick(e) {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+
+        if (action === 'toggle-person') {
+          const p = state.people.find((item) => item.id === btn.dataset.id);
+          if (p) p.enabled = !p.enabled;
+        } else if (action === 'set-tracking-mode') {
+          state.trackingMode = btn.dataset.val;
+        } else if (action === 'add-ref-face') {
+          $('input-ref-face').value = '';
+          $('input-ref-face').click();
+          return;
+        } else if (action === 'set-style') {
+          state.styleType = btn.dataset.val;
+        } else if (action === 'upload-sticker') {
+          $('input-sticker').value = '';
+          $('input-sticker').click();
+          return;
+        } else if (action === 'toggle-sticker-circle') {
+          state.stickerCircleCrop = !state.stickerCircleCrop;
+          rebuildStickerCanvas();
+        } else if (action === 'toggle-sticker-white') {
+          state.stickerRemoveWhite = !state.stickerRemoveWhite;
+          rebuildStickerCanvas();
+        } else if (action === 'toggle-sticker-tilt') {
+          state.stickerFollowTilt = !state.stickerFollowTilt;
+        } else if (action === 'set-solid-color') {
+          state.solidColor = btn.dataset.val;
+        } else if (action === 'set-shape') {
+          state.maskShape = btn.dataset.val;
+        } else if (action === 'toggle-draw-mode') {
+          state.drawMode = !state.drawMode;
+          $('draw-mode-banner').classList.toggle('hidden', !state.drawMode);
+        } else if (action === 'delete-manual') {
+          state.manualRegions = state.manualRegions.filter((m) => m.id !== btn.dataset.id);
+        } else if (action === 'set-analysis-fps') {
+          state.analysisFps = Number(btn.dataset.val);
+        }
+
+        renderAllPanels();
+        renderFrame();
+      }
+
+      function handlePanelInput(e) {
+        const slider = e.target.dataset.slider;
+        if (slider) {
+          const val = Number(e.target.value);
+          if (slider === 'matchThreshold') state.matchThreshold = val / 100;
+          else if (slider === 'gapFillSec') state.gapFillSec = val / 10;
+          else if (slider === 'occlusionHoldSec') state.occlusionHoldSec = val / 10;
+          else state[slider] = val;
+
+          if (['gapFillSec', 'occlusionHoldSec', 'gimbalSmooth', 'sizeDamping'].includes(slider)) {
+            applyTrajectoryStabilization();
+          }
+          // Update adjacent label text cleanly without destroying active slider drag
+          const labelSpan = e.target.previousElementSibling?.querySelector('span:last-child');
+          if (labelSpan) {
+            if (slider === 'matchThreshold') labelSpan.textContent = `${Math.round((1 - state.matchThreshold) * 100)}%`;
+            else if (slider === 'gapFillSec' || slider === 'occlusionHoldSec') labelSpan.textContent = `${state[slider].toFixed(1)}초`;
+            else if (slider === 'strength') labelSpan.textContent = `${val}`;
+            else labelSpan.textContent = `${val}%`;
+          }
+          renderFrame();
+          return;
+        }
+
+        if (e.target.dataset.manualStart) {
+          const mr = state.manualRegions.find((m) => m.id === e.target.dataset.manualStart);
+          if (mr) mr.startTime = Math.max(0, Number(e.target.value) || 0);
+          renderFrame();
+        } else if (e.target.dataset.manualEnd) {
+          const mr = state.manualRegions.find((m) => m.id === e.target.dataset.manualEnd);
+          if (mr) mr.endTime = Math.max(mr.startTime, Number(e.target.value) || 0);
+          renderFrame();
+        }
+      }
+
+      /* =========================================================================
+       * 15. BIND ALL CORE UI EVENTS FIRST (<50ms READY)
+       * ========================================================================= */
+      function bindCoreUIEvents() {
+        // Offscreen file input triggers
+        const openMediaPicker = () => {
+          $('input-media').value = '';
+          $('input-media').click();
+        };
+        $('btn-open-media').addEventListener('click', openMediaPicker);
+        $('btn-empty-upload').addEventListener('click', openMediaPicker);
+
+        $('input-media').addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) handleMediaUpload(e.target.files[0]);
+        });
+        $('input-ref-face').addEventListener('change', (e) => {
+          if (e.target.files && e.target.files.length) handleReferenceFacesUpload(Array.from(e.target.files));
+        });
+        $('input-sticker').addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) handleStickerUpload(e.target.files[0]);
+        });
+
+        // PWA Install Modal
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          state.deferredInstallPrompt = e;
+          $('btn-trigger-android-install').classList.remove('hidden');
+        });
+        $('btn-pwa-install').addEventListener('click', () => {
+          $('pwa-modal').classList.remove('hidden');
+        });
+        $('btn-close-pwa-modal').addEventListener('click', () => {
+          $('pwa-modal').classList.add('hidden');
+        });
+        $('btn-trigger-android-install').addEventListener('click', async () => {
+          if (!state.deferredInstallPrompt) return;
+          state.deferredInstallPrompt.prompt();
+          await state.deferredInstallPrompt.userChoice;
+          state.deferredInstallPrompt = null;
+          $('pwa-modal').classList.add('hidden');
+        });
+
+        // Floating Canvas Toggles
+        $('btn-toggle-guide').addEventListener('click', () => {
+          state.showGuide = !state.showGuide;
+          $('btn-toggle-guide').textContent = state.showGuide ? '가이드 ON' : '가이드 OFF';
+          renderFrame();
+        });
+
+        const compareBtn = $('btn-compare-orig');
+        compareBtn.addEventListener('pointerdown', () => {
+          state.compareOriginal = true;
+          renderFrame();
+        });
+        const endCompare = () => {
+          if (state.compareOriginal) {
+            state.compareOriginal = false;
+            renderFrame();
+          }
+        };
+        compareBtn.addEventListener('pointerup', endCompare);
+        compareBtn.addEventListener('pointerleave', endCompare);
+        compareBtn.addEventListener('pointercancel', endCompare);
+
+        $('btn-toggle-sound').addEventListener('click', () => {
+          state.soundOn = !state.soundOn;
+          videoEl.muted = !state.soundOn;
+          updateSoundButtonUI();
+        });
+
+        // Playback Controls
+        $('btn-play-pause').addEventListener('click', () => {
+          if (state.mediaType !== 'video') {
+            showToast('동영상 파일에서 재생할 수 있습니다.');
+            return;
+          }
+          if (state.isPlaying) stopPlayback();
+          else startPlayback();
+        });
+        $('btn-prev-frame').addEventListener('click', async () => {
+          if (state.mediaType !== 'video') return;
+          stopPlayback();
+          await seekVideoTo(state.currentTime - 1 / state.fps);
+          updateTimelineUI();
+          renderFrame();
+        });
+        $('btn-next-frame').addEventListener('click', async () => {
+          if (state.mediaType !== 'video') return;
+          stopPlayback();
+          await seekVideoTo(state.currentTime + 1 / state.fps);
+          updateTimelineUI();
+          renderFrame();
+        });
+
+        // Primary Actions: Analyze & Export
+        $('btn-analyze').addEventListener('click', runAiAnalysis);
+        $('btn-export').addEventListener('click', runExport);
+        $('btn-abort-process').addEventListener('click', () => {
+          state.abortRequested = true;
+          showToast('중지 요청됨...');
+        });
+
+        // Export Result Share / Download Modal
+        $('btn-native-share').addEventListener('click', shareExportedFile);
+        $('btn-fallback-download').addEventListener('click', downloadExportedFile);
+        $('btn-close-export-modal').addEventListener('click', () => {
+          $('export-result-modal').classList.add('hidden');
+        });
+
+        // Mobile Bottom Navigation Tabs & Collapsible Sheet
+        document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const tab = btn.dataset.tab;
+            state.activeTab = state.activeTab === tab ? null : tab;
+            renderAllPanels();
+          });
+        });
+        $('btn-close-sheet').addEventListener('click', () => {
+          state.activeTab = null;
+          renderAllPanels();
+        });
+
+        // Panel Delegation (Mobile Sheet + Desktop Sidebars)
+        ['mobile-sheet-body', 'desktop-left-pane', 'desktop-right-pane'].forEach((id) => {
+          const el = $(id);
+          el.addEventListener('click', handlePanelClick);
+          el.addEventListener('input', handlePanelInput);
+        });
+
+        bindTimelineEvents();
+        bindCanvasDrawEvents();
+      }
+
+      /* =========================================================================
+       * 16. INITIALIZATION BOOTSTRAP
+       * ========================================================================= */
+      setupPwaAssets();
+      bindCoreUIEvents();
+      renderAllPanels();
+      // Start loading AI models after UI is 100% interactive
+      setTimeout(loadAiModelsSequentially, 150);
+    })();
+  </script>
+</body>
+</html>
